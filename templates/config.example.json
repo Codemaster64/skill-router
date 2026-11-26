@@ -1,0 +1,51 @@
+{
+  "index_dir": "~/.skill-router",
+  "auto_discover": true,
+  "sources": [
+    {
+      "name": "team-skills",
+      "path": "~/team-shared-skills",
+      "mode": "flat",
+      "priority": 1
+    }
+  ],
+  "always_eager": [
+    "tdd",
+    "code-review"
+  ],
+  "strip_prefixes": [
+    "ckm:"
+  ],
+  "fallback_category": {
+    "slug": "general-and-uncategorized",
+    "title": "General & Uncategorized",
+    "description": "General-purpose or newly added skills not yet assigned to a narrower category."
+  },
+  "categories": [
+    {
+      "slug": "software-engineering",
+      "title": "Software Engineering, Architecture & Git",
+      "description": "Code architecture, refactoring, TDD, debugging, code review, git/worktrees, specs, and planning.",
+      "keywords": ["refactor", "architecture", "tdd", "debug", "code review", "git", "plan"],
+      "name_prefixes": [],
+      "name_suffixes": [],
+      "source_patterns": [],
+      "explicit_skills": []
+    },
+    {
+      "slug": "frontend-ui-design",
+      "title": "Frontend, UI/UX Design & Browser DevTools",
+      "description": "Web UI/UX, design systems, Tailwind/CSS, web motion, accessibility, and Chrome DevTools.",
+      "keywords": ["ui", "ux", "frontend", "css", "tailwind", "animation", "devtools", "a11y"]
+    },
+    {
+      "slug": "writing-and-docs",
+      "title": "Writing, Legal & Office Documents",
+      "description": "Prose editing, legal workflows, Word (.docx), PDF, Excel spreadsheets, and slide decks.",
+      "keywords": ["writing", "legal", "docx", "pdf", "spreadsheet", "excel", "slides"]
+    }
+  ],
+  "skill_category_map": {
+    "example-ambiguous-skill": "software-engineering"
+  }
+}

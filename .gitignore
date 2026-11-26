@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+.venv/
+.skill-router/
+categories/
+ROUTER.md
+index.manifest.json
+vault-manifest.json
+scan.json
+router.config.json
+.DS_Store
+Thumbs.db
