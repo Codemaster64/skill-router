@@ -20,6 +20,7 @@ import os
 import re
 import shutil
 import stat
+import subprocess
 import sys
 import time
 from collections import defaultdict
@@ -952,35 +953,62 @@ def uninstall_adapter(target: str, custom_path: Path | None = None, scope_root: 
     raise ValueError(f"Unknown target: {target}")
 
 
+def recreate_dir_link(link_path: Path, target_path: Path) -> bool:
+    """Recreate a directory symlink (Unix) or NTFS junction (Windows, no admin needed)."""
+    if link_path.exists() or is_link_or_junction(link_path):
+        return False
+    link_path.parent.mkdir(parents=True, exist_ok=True)
+    if os.name == "nt":
+        proc = subprocess.run(
+            ["cmd", "/c", "mklink", "/J", str(link_path), str(target_path)],
+            capture_output=True,
+            text=True,
+        )
+        return proc.returncode == 0
+    try:
+        os.symlink(str(target_path), str(link_path), target_is_directory=True)
+        return True
+    except OSError:
+        return False
+
+
 def park_skills(
     source_dir: Path,
     index_dir: Path,
     keep_eager: set[str],
     dry_run: bool = False,
     mirror_dirs: list[Path] | None = None,
+    skip_manual: bool = True,
+    match_pattern: str | None = None,
 ) -> dict[str, Any]:
     """
     Moves skill directories out of an eager auto-load folder into index_dir/vault/
     so the host LLM stops injecting every skill description on every turn.
     Preserves entire skill folders (SKILL.md + scripts/ + references/ + resources/).
-    Safely skips symlinks/junctions and any skills in `keep_eager`.
-    If `mirror_dirs` are given, records and removes any symlinks/junctions in those
-    directories that pointed to moved skills (preventing broken links), and `unpark`
-    restores the original folders.
+    Safely skips symlinks/junctions, manual-only (0-token) skills when skip_manual=True,
+    and any skills in `keep_eager`.
+    If `mirror_dirs` are given, records and removes symlinks/junctions pointing to moved
+    skills (preventing broken links), and `unpark` restores both folders and mirror links.
     """
     if not source_dir.exists():
         raise FileNotFoundError(f"Source directory not found: {source_dir}")
 
     vault_dir = index_dir / "vault"
     manifest_path = index_dir / "vault-manifest.json"
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.exists() else {"moves": []}
+    manifest = (
+        json.loads(manifest_path.read_text(encoding="utf-8"))
+        if manifest_path.exists()
+        else {"moves": [], "mirrors": []}
+    )
+    manifest.setdefault("mirrors", [])
 
     keep_lower = {k.lower() for k in keep_eager}
+    match_re = re.compile(match_pattern, re.I) if match_pattern else None
     moved: list[dict[str, str]] = []
     skipped: list[str] = []
-    cleaned_mirrors: list[str] = []
+    cleaned_mirrors: list[dict[str, str]] = []
 
-    moved_from_set: set[str] = set()
+    moved_from_map: dict[str, str] = {}
 
     for child in sorted(source_dir.iterdir()):
         if not child.is_dir():
@@ -993,8 +1021,14 @@ def park_skills(
             continue
         info = parse_skill_md(skill_md)
         skill_name = (info["name"] if info else child.name).lower()
+        if skip_manual and info and info.get("manual_only"):
+            skipped.append(f"{child.name} (manual-only, 0 eager tokens)")
+            continue
         if child.name.lower() in keep_lower or skill_name in keep_lower:
             skipped.append(f"{child.name} (always_eager)")
+            continue
+        if match_re and not (match_re.search(child.name) or match_re.search(skill_name)):
+            skipped.append(f"{child.name} (did not match filter)")
             continue
 
         dest = vault_dir / child.name
@@ -1005,31 +1039,37 @@ def park_skills(
         orig_resolved = str(child.resolve())
         record = {"skill": child.name, "from": orig_resolved, "to": str(dest.resolve())}
         moved.append(record)
-        moved_from_set.add(orig_resolved.lower())
+        moved_from_map[orig_resolved.lower()] = orig_resolved
         if not dry_run:
             vault_dir.mkdir(parents=True, exist_ok=True)
             shutil.move(str(child), str(dest))
 
-    # Optional cleanup of mirror symlinks/junctions that now dangle
+    # Clean mirror symlinks/junctions that pointed to moved skills and record them for lossless unpark
     for mdir in mirror_dirs or []:
         if not mdir.exists():
             continue
         for entry in sorted(mdir.iterdir()):
             if is_link_or_junction(entry):
                 try:
-                    target_norm = os.path.realpath(entry).lower()
+                    raw_target = os.readlink(entry)
+                    # Strip Windows \\?\ prefix if present
+                    clean_target = raw_target[4:] if raw_target.startswith("\\\\?\\") else raw_target
+                    target_norm = os.path.abspath(clean_target).lower()
                 except OSError:
+                    clean_target = ""
                     target_norm = ""
-                if target_norm in moved_from_set or not entry.exists():
-                    cleaned_mirrors.append(str(entry))
+                if target_norm in moved_from_map:
+                    mrec = {"link": str(entry), "target": moved_from_map[target_norm]}
+                    cleaned_mirrors.append(mrec)
                     if not dry_run:
                         try:
                             entry.unlink()
                         except OSError:
                             os.rmdir(entry)
 
-    if not dry_run and moved:
+    if not dry_run and (moved or cleaned_mirrors):
         manifest["moves"].extend(moved)
+        manifest["mirrors"].extend(cleaned_mirrors)
         index_dir.mkdir(parents=True, exist_ok=True)
         manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
 
@@ -1043,14 +1083,16 @@ def park_skills(
 
 
 def unpark_skills(index_dir: Path, dry_run: bool = False) -> dict[str, Any]:
-    """Restores every skill previously parked via `park` back to its exact original folder."""
+    """Restores every skill previously parked via `park` back to its exact original folder (plus mirror links)."""
     manifest_path = index_dir / "vault-manifest.json"
     if not manifest_path.exists():
-        return {"restored": [], "skipped": [], "dry_run": dry_run}
+        return {"restored": [], "restored_mirrors": [], "skipped": [], "dry_run": dry_run}
 
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     restored: list[dict[str, str]] = []
     remaining: list[dict[str, str]] = []
+    restored_mirrors: list[dict[str, str]] = []
+    remaining_mirrors: list[dict[str, str]] = []
     skipped: list[str] = []
 
     for rec in reversed(manifest.get("moves", [])):
@@ -1068,14 +1110,31 @@ def unpark_skills(index_dir: Path, dry_run: bool = False) -> dict[str, Any]:
             dst.parent.mkdir(parents=True, exist_ok=True)
             shutil.move(str(src), str(dst))
 
+    for mrec in manifest.get("mirrors", []):
+        lpath = Path(mrec["link"])
+        tpath = Path(mrec["target"])
+        if dry_run:
+            restored_mirrors.append(mrec)
+            continue
+        if tpath.exists() and recreate_dir_link(lpath, tpath):
+            restored_mirrors.append(mrec)
+        elif not lpath.exists():
+            remaining_mirrors.append(mrec)
+
     if not dry_run:
-        if remaining:
+        if remaining or remaining_mirrors:
             manifest["moves"] = list(reversed(remaining))
+            manifest["mirrors"] = remaining_mirrors
             manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
         else:
             manifest_path.unlink()
 
-    return {"restored": restored, "skipped": skipped, "dry_run": dry_run}
+    return {
+        "restored": restored,
+        "restored_mirrors": restored_mirrors,
+        "skipped": skipped,
+        "dry_run": dry_run,
+    }
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -1144,7 +1203,9 @@ def main(argv: list[str] | None = None) -> int:
     p_park.add_argument("--from", dest="source_dir", type=Path, required=True, help="Eager skills folder to offload")
     p_park.add_argument("--index-dir", type=Path, default=DEFAULT_HOME_DIR)
     p_park.add_argument("--keep", nargs="*", default=[], help="Skill names to keep eager (not moved)")
-    p_park.add_argument("--clean-mirrors", nargs="*", type=Path, default=[], help="Optional mirror dirs whose dangling junctions/symlinks to clean")
+    p_park.add_argument("--match", default=None, help="Optional regex: only park skills whose name matches")
+    p_park.add_argument("--include-manual", action="store_true", help="Also park manual-only (disable-model-invocation: true) skills")
+    p_park.add_argument("--clean-mirrors", nargs="*", type=Path, default=[], help="Optional mirror dirs whose junctions/symlinks to moved skills should be cleaned & recorded")
     p_park.add_argument("--config", type=Path, default=None, help="Optional config to read always_eager allowlist")
     p_park.add_argument("--dry-run", action="store_true", help="Preview moves without modifying files")
 
@@ -1288,6 +1349,8 @@ def main(argv: list[str] | None = None) -> int:
             keep,
             dry_run=args.dry_run,
             mirror_dirs=[expand_path(str(p)) for p in args.clean_mirrors],
+            skip_manual=not args.include_manual,
+            match_pattern=args.match,
         )
         prefix = "[DRY RUN] " if res["dry_run"] else ""
         print(
@@ -1302,7 +1365,10 @@ def main(argv: list[str] | None = None) -> int:
         index_dir = expand_path(str(args.index_dir))
         res = unpark_skills(index_dir, dry_run=args.dry_run)
         prefix = "[DRY RUN] " if res["dry_run"] else ""
-        print(f"{prefix}Restored {len(res['restored'])} skill(s) from vault (skipped {len(res['skipped'])})")
+        print(
+            f"{prefix}Restored {len(res['restored'])} skill(s) from vault "
+            f"(restored mirrors: {len(res.get('restored_mirrors', []))}, skipped {len(res['skipped'])})"
+        )
         return 0
 
     return 1

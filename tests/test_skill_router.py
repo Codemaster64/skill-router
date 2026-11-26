@@ -198,6 +198,43 @@ class SkillRouterTests(unittest.TestCase):
         self.assertTrue((parked_dir / "references" / "notes.md").is_file())
         self.assertFalse((idx / "vault-manifest.json").exists())
 
+    def test_park_skips_manual_only_and_restores_mirror_junctions(self) -> None:
+        eager = self.tmp / "agents_skills"
+        mirror = self.tmp / "claude_skills"
+        mirror.mkdir()
+        moved_src = write_skill(eager, "ue-physics", "ue-physics", "Unreal physics collision setup.")
+        manual_src = write_skill(eager, "handoff", "handoff", "Manual handoff command.", manual=True)
+        other_src = write_skill(eager, "tdd", "tdd", "Test driven development.")
+
+        # Create real NTFS junction (Windows) or symlink (Unix) in mirror dir
+        link_path = mirror / "ue-physics"
+        self.assertTrue(sr.recreate_dir_link(link_path, moved_src))
+        self.assertTrue(sr.is_link_or_junction(link_path))
+
+        idx = self.tmp / "vault_idx"
+        res = sr.park_skills(
+            eager,
+            idx,
+            keep_eager=set(),
+            dry_run=False,
+            mirror_dirs=[mirror],
+            skip_manual=True,
+            match_pattern=r"^ue-",
+        )
+        self.assertEqual([m["skill"] for m in res["moved"]], ["ue-physics"])
+        self.assertEqual(len(res["cleaned_mirrors"]), 1)
+        self.assertFalse(link_path.exists())
+        self.assertTrue(manual_src.exists())
+        self.assertTrue(other_src.exists())
+
+        # Unpark must restore BOTH original dir AND mirror junction!
+        un = sr.unpark_skills(idx, dry_run=False)
+        self.assertEqual(len(un["restored"]), 1)
+        self.assertEqual(len(un["restored_mirrors"]), 1)
+        self.assertTrue((moved_src / "SKILL.md").is_file())
+        self.assertTrue(sr.is_link_or_junction(link_path))
+        self.assertTrue((link_path / "SKILL.md").is_file())
+
     def test_all_llm_adapters_idempotent_install_and_clean_uninstall(self) -> None:
         skills_dir = self.tmp / "s"
         write_skill(skills_dir, "demo-skill", "demo-skill", "A demo workflow for verifying adapter installation.")
