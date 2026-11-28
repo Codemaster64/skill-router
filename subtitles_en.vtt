@@ -1,25 +1,25 @@
 WEBVTT
 
-00:00.220 --> 00:04.780
+00:00.250 --> 00:04.300
 Every turn, all 454 skills flood your prompt.
 
-00:04.920 --> 00:09.050
+00:04.550 --> 00:08.850
 That’s 50,492 tokens gone — before you even type a word.
 
-00:10.120 --> 00:14.080
+00:10.180 --> 00:13.950
 skill-router lets your agent group them into clean categories.
 
-00:14.180 --> 00:17.550
+00:14.080 --> 00:17.650
 One index opens — 4.5 ms.
 
-00:17.750 --> 00:22.520
-Every skill snaps into place — only the one you need opens.
+00:17.850 --> 00:21.850
+Every skill snaps right in — only the one you need opens.
 
-00:22.650 --> 00:25.550
+00:22.150 --> 00:25.450
 Everything else stays out of your context.
 
-00:31.100 --> 00:36.600
-96.9% fewer tokens — across every agent you run.
+00:31.080 --> 00:36.850
+96.9% fewer tokens — across every coding agent you use.
 
-00:37.800 --> 00:42.180
+00:37.900 --> 00:42.150
 skill-router. Open source, zero dependencies.
