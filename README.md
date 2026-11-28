@@ -6,7 +6,7 @@ Do you have to many skills and it is eating your tokens and slowing down your AI
 
 [![Watch the skill-router launch film in 1080p with sound](docs/preview.webp)](https://codemaster64.github.io/skill-router/)
 
-> **Launch film (44s · 1080p):** [**▶ Watch with Sound (1080p HD Player)**](https://codemaster64.github.io/skill-router/) · [Download `.mp4` (`v1.0.0`)](https://github.com/Codemaster64/skill-router/releases/download/v1.0.0/skill-router-ad.mp4) · [English Subtitles (`.srt`)](docs/subtitles_en.srt) · [Credits](docs/FILM_CREDITS.md) *(voiceover: Chatterbox MIT with speaker reference from Boson AI's Higgs Audio v3)*
+> **Launch film (44s · 1080p):** [**▶ Watch with Sound (1080p HD Player)**](https://codemaster64.github.io/skill-router/) · [Download `.mp4` (`v1.0.0`)](https://github.com/Codemaster64/skill-router/releases/download/v1.0.0/skill-router-ad.mp4) · [English Subtitles (`.srt`)](docs/subtitles_en.srt) · [Credits](docs/FILM_CREDITS.md) *(voiceover: Boson AI's Higgs Audio v3 w/ LibriSpeech CC BY 4.0 studio reference)*
 
 When you install 50–400+ agent skills across tools like Claude Code, Codex, Antigravity, Cursor, or Windsurf, flat skill loading injects every skill's name and description into the system prompt on **every single turn**. That burns thousands of input tokens per message, slows down Time-To-First-Token (TTFT), and causes host tools to hit prompt budget caps and silently truncate skills.
 

@@ -1,25 +1,25 @@
 1
-00:00:00,250 --> 00:00:04,250
+00:00:00,220 --> 00:00:04,780
 Every turn, all 454 skills flood your prompt.
 
 2
-00:00:04,450 --> 00:00:08,920
+00:00:04,920 --> 00:00:09,050
 That’s 50,492 tokens gone — before you even type a word.
 
 3
-00:00:10,180 --> 00:00:13,980
+00:00:10,120 --> 00:00:14,080
 skill-router lets your agent group them into clean categories.
 
 4
-00:00:14,080 --> 00:00:17,350
+00:00:14,180 --> 00:00:17,550
 One index opens — 4.5 ms.
 
 5
-00:00:17,650 --> 00:00:21,850
+00:00:17,750 --> 00:00:22,520
 Every skill snaps into place — only the one you need opens.
 
 6
-00:00:22,150 --> 00:00:25,450
+00:00:22,650 --> 00:00:25,550
 Everything else stays out of your context.
 
 7
@@ -27,5 +27,5 @@ Everything else stays out of your context.
 96.9% fewer tokens — across every agent you run.
 
 8
-00:00:37,900 --> 00:00:42,150
+00:00:37,800 --> 00:00:42,180
 skill-router. Open source, zero dependencies.
