@@ -1,6 +1,6 @@
 # skill-router
 
-Do you have to many skills and it is eating and slowing down your AI, This will fix it
+Do you have to many skills and it is eating your tokens and slowing down your AI, This will fix it
 
 **Two-stage categorized skill routing for LLM coding agents — cut skill-prompt token overhead by 80–97% without losing access to any skill.**
 
